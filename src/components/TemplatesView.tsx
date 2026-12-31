@@ -34,7 +34,7 @@ export function TemplatesView({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const categories = useMemo(() => {
-    const set = new Set<string>(['Overlays', 'Gradients', 'Frames', 'Banners', 'General']);
+    const set = new Set<string>();
     for (const t of templates) {
       if (t.category) set.add(t.category);
     }
@@ -120,7 +120,7 @@ export function TemplatesView({
   return (
     <div className="flex h-full flex-col bg-white overflow-hidden">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E5EA] px-6 py-4">
+      <div className="flex flex-col items-stretch justify-between gap-3 border-b border-[#E2E5EA] px-4 py-4 sm:flex-row sm:items-center sm:px-6">
         <div>
           <h1 className="text-[18px] font-semibold tracking-tight text-[#171A1F]">
             Templates
@@ -137,7 +137,7 @@ export function TemplatesView({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter templates…"
             aria-label="Filter templates"
-            className="h-9 w-48 rounded-md border border-[#CDD2DA] bg-white px-3 text-[13px] text-[#171A1F] placeholder:text-[#6C7382] focus:border-[#1D4ED8] focus:outline-none"
+            className="h-9 min-w-0 flex-1 rounded-md border border-[#CDD2DA] bg-white px-3 text-[13px] text-[#171A1F] placeholder:text-[#6C7382] focus:border-[#1D4ED8] focus:outline-none sm:w-48 sm:flex-none"
           />
           <button
             type="button"
@@ -151,7 +151,7 @@ export function TemplatesView({
       </div>
 
       {/* Category tabs */}
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-[#E2E5EA] bg-[#FAFAFB] px-6 py-2">
+      <div className="flex items-center gap-1 overflow-x-auto border-b border-[#E2E5EA] bg-[#FAFAFB] px-4 py-2 sm:px-6">
         {categories.map((cat) => {
           const active = selectedCategory === cat;
           const count =
@@ -179,7 +179,7 @@ export function TemplatesView({
       </div>
 
       {/* Grid */}
-      <div className="flex-1 overflow-y-auto px-6 py-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[#CDD2DA] bg-[#FAFAFB] py-16 px-6 text-center">
             <FolderPlus className="h-8 w-8 text-[#6C7382]" aria-hidden="true" />
@@ -306,12 +306,12 @@ export function TemplatesView({
 
       {/* Import Template Modal */}
       {importOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/35 p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="import-template-title"
-            className="w-full max-w-md rounded-lg border border-[#E2E5EA] bg-white shadow-xl"
+            className="my-auto w-full max-w-md rounded-lg border border-[#E2E5EA] bg-white shadow-xl"
           >
             <div className="flex items-center justify-between border-b border-[#E2E5EA] px-5 py-3.5">
               <h2 id="import-template-title" className="text-[15px] font-semibold text-[#171A1F]">

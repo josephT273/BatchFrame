@@ -7,7 +7,6 @@ import {
   compositeRGBA,
   computePlacement,
   validateCompositionConfig,
-  validatePhotoFormat,
   validateTemplateFormat,
 } from './geometry';
 import type { CompositionConfig, PositionPreset } from '../types/compositor';
@@ -194,6 +193,4 @@ test('validation rejects invalid configs and non-PNG templates', () => {
 
   assert.equal(validateTemplateFormat('overlay.jpg', 'image/jpeg').valid, false);
   assert.equal(validateTemplateFormat('overlay.png', 'image/png').valid, true);
-  assert.equal(validatePhotoFormat('doc.pdf', 'application/pdf').valid, false);
-  assert.equal(validatePhotoFormat('scene.jpeg', 'image/jpeg').valid, true);
 });

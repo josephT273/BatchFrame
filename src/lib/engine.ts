@@ -3,10 +3,9 @@ import {
   buildOutputFilename,
   computePlacement,
   validateCompositionConfig,
-  validatePhotoFormat,
   validateTemplateFormat,
 } from './geometry';
-import { loadImageElement } from './samples';
+import { decodeImageFile, loadImageElement } from './image';
 import type {
   AppSettings,
   BatchImageItem,
@@ -20,11 +19,8 @@ import type {
 } from '../types/compositor';
 
 export async function decodePhotoFile(file: File): Promise<BatchImageItem> {
-  const format = validatePhotoFormat(file.name, file.type);
-  if (!format.valid) {
-    throw new Error(format.error ?? 'Unsupported image format.');
-  }
-  const sourceUrl = URL.createObjectURL(file);
+  const imageFile = await decodeImageFile(file);
+  const sourceUrl = URL.createObjectURL(imageFile);
   try {
     const img = await loadImageElement(sourceUrl);
     if (img.naturalWidth <= 0 || img.naturalHeight <= 0) {
@@ -33,7 +29,7 @@ export async function decodePhotoFile(file: File): Promise<BatchImageItem> {
     return {
       id: `img-${crypto.randomUUID()}`,
       filename: file.name,
-      mimeType: file.type || 'image/jpeg',
+      mimeType: file.type || imageFile.type,
       fileSize: file.size,
       width: img.naturalWidth,
       height: img.naturalHeight,
@@ -42,8 +38,9 @@ export async function decodePhotoFile(file: File): Promise<BatchImageItem> {
     };
   } catch (error) {
     URL.revokeObjectURL(sourceUrl);
+    const reason = error instanceof Error ? error.message : 'Unknown decoder error.';
     throw new Error(
-      error instanceof Error ? error.message : `Unable to decode "${file.name}".`,
+      `Unable to import "${file.name}". ${reason} HEIC/HEIF is supported; other formats depend on the image decoders available in this runtime.`,
     );
   }
 }

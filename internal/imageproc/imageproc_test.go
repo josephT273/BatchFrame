@@ -3,11 +3,15 @@ package imageproc
 import (
 	"image"
 	"image/color"
+	"image/gif"
 	"image/png"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"golang.org/x/image/bmp"
+	"golang.org/x/image/tiff"
 )
 
 func solidImage(w, h int, c color.NRGBA) *image.NRGBA {
@@ -176,6 +180,57 @@ func TestPNGExportAndInvalidImageHandling(t *testing.T) {
 	}
 	if _, _, _, err := LoadTemplatePNG(nonPNG); err == nil {
 		t.Fatal("expected error loading non-PNG template")
+	}
+}
+
+func TestDecodeCommonImageFormats(t *testing.T) {
+	dir := t.TempDir()
+	src := solidImage(8, 6, color.NRGBA{R: 30, G: 90, B: 150, A: 255})
+	encoders := []struct {
+		name   string
+		format string
+		encode func(*os.File) error
+	}{
+		{
+			name:   "sample.gif",
+			format: "gif",
+			encode: func(file *os.File) error { return gif.Encode(file, src, nil) },
+		},
+		{
+			name:   "sample.bmp",
+			format: "bmp",
+			encode: func(file *os.File) error { return bmp.Encode(file, src) },
+		},
+		{
+			name:   "sample.tiff",
+			format: "tiff",
+			encode: func(file *os.File) error { return tiff.Encode(file, src, nil) },
+		},
+	}
+
+	for _, testCase := range encoders {
+		t.Run(testCase.format, func(t *testing.T) {
+			path := filepath.Join(dir, testCase.name)
+			file, err := os.Create(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := testCase.encode(file); err != nil {
+				file.Close()
+				t.Fatal(err)
+			}
+			if err := file.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			decoded, err := DecodeFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if decoded.Format != testCase.format || decoded.Width != 8 || decoded.Height != 6 {
+				t.Fatalf("decoded = %s %dx%d, want %s 8x6", decoded.Format, decoded.Width, decoded.Height, testCase.format)
+			}
+		})
 	}
 }
 

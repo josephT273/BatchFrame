@@ -5,7 +5,8 @@ Plateform is a lightweight, cross-platform desktop application built with **Wail
 ## Features
 
 - **Template Management**: Import transparent PNG templates, assign names, organize into categories/folders, browse thumbnail cards on transparency checkerboards, select, reuse, and delete templates stored in the OS application data directory.
-- **Image Importing**: Import multiple PNG/JPEG/WebP photographs via native file picker, drag-and-drop, or multi-file selection. View thumbnails, filenames, original dimensions, file size, and per-item processing status. Remove individual photos or clear the batch.
+- **Image Importing**: Import multiple images by drag-and-drop or multi-file selection. JPEG, PNG, GIF, WebP, BMP, and TIFF are supported by the image decoders; HEIC/HEIF (including iPhone photos) is converted locally for preview and export. Other formats can be imported when the runtime can decode them. View thumbnails, dimensions, file size, and per-item status.
+- **Responsive Workspace**: The composer adapts its gallery, preview, and controls for desktop, tablet, and narrow screens.
 - **Composition Configuration**:
   - Nine position presets (`top-left`, `top-center`, `top-right`, `center-left`, `center`, `center-right`, `bottom-left`, `bottom-center`, `bottom-right`).
   - Three scaling modes: Automatic fit, Percentage of photograph width, and Exact width/height in pixels.
@@ -16,11 +17,15 @@ Plateform is a lightweight, cross-platform desktop application built with **Wail
 
 > **Note on JPEG inputs:** JPEG photographs are decoded and composited without altering dimensions, then exported as lossless PNG. Converting a JPEG to PNG does not restore detail already lost during prior JPEG compression.
 
+> **Note on image formats:** There is no universal decoder for every proprietary camera RAW format. Imports are attempted without a format whitelist; unsupported formats report a decode error instead of being silently rejected.
+
+> **Clean start:** The app opens without sample photos or built-in templates. Existing user templates remain available; bundled demo templates from earlier versions are removed.
+
 ## Technology Stack
 
 - **Desktop Framework**: Wails 3 (`github.com/wailsapp/wails/v3`)
-- **Backend**: Go (`image`, `image/draw`, `image/jpeg`, `image/png`, `golang.org/x/image/draw`)
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons
+- **Backend**: Go (`image`, `image/draw`, `image/gif`, `golang.org/x/image`)
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, HEIC/HEIF conversion
 - **Package Manager**: Bun
 - **Testing**: Go `testing` package & Node `node:test` (via `tsx`)
 
@@ -60,7 +65,7 @@ plateform/
     │   ├── compositor.test.ts       # Unit tests verifying geometry, pixels & collisions
     │   ├── engine.ts                # Browser preview & ZIP batch execution engine
     │   ├── storage.ts               # IndexedDB template store & localStorage settings
-    │   ├── samples.ts               # Bundled transparent PNG templates & sample photography
+    │   ├── image.ts                  # Local image loading and HEIC/HEIF conversion
     │   └── bridge.ts                # Wails 3 runtime detection bridge
     └── components/                  # Modular desktop UI views & panels
 ```

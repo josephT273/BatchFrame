@@ -40,7 +40,7 @@ export function SettingsView({
 
   return (
     <div className="h-full overflow-y-auto bg-white">
-      <div className="mx-auto max-w-[720px] px-6 py-8 lg:px-10">
+      <div className="mx-auto max-w-[720px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
         <div className="flex items-start justify-between gap-4 pb-6 border-b border-[#E2E5EA]">
           <div>
             <h1 className="text-[22px] font-semibold tracking-tight text-[#171A1F]">
@@ -50,7 +50,7 @@ export function SettingsView({
               Configure default paths, template placement, and export naming rules. Stored locally.
             </p>
           </div>
-          <span className="font-mono text-[11px] text-[#6C7382] shrink-0 pt-1">
+          <span className="max-w-[40%] break-words text-right font-mono text-[11px] text-[#6C7382] sm:max-w-none sm:shrink-0 sm:pt-1">
             {getRuntimeLabel()}
           </span>
         </div>

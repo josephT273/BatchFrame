@@ -11,11 +11,6 @@ import { TemplatesView } from './components/TemplatesView';
 import { decodePhotoFile, runBatchComposition } from './lib/engine';
 import { validateCompositionConfig } from './lib/geometry';
 import {
-  buildDefaultTemplates,
-  LEGACY_BUILT_IN_TEMPLATE_IDS,
-  loadSamplePhotographs,
-} from './lib/samples';
-import {
   deleteTemplateLocal,
   loadSavedTemplates,
   loadSettingsLocal,
@@ -56,7 +51,6 @@ export default function App() {
   const [images, setImages] = useState<BatchImageItem[]>([]);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
-  const [loadingSamples, setLoadingSamples] = useState(false);
 
   const [config, setConfig] = useState<CompositionConfig>(() => {
     const initial = loadSettingsLocal();
@@ -79,41 +73,32 @@ export default function App() {
   const [batchError, setBatchError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  // Initialize templates and sample photos once on mount
+  // Remove bundled demo templates left by older versions, retaining user templates.
   useEffect(() => {
     let active = true;
     async function init() {
       const saved = await loadSavedTemplates();
-      // Preserve every custom user-uploaded template while upgrading legacy watermark/stamp seeds
-      const userTemplates = saved.filter((t) => !t.isBuiltIn && !LEGACY_BUILT_IN_TEMPLATE_IDS.has(t.id));
-      const legacyIds = saved
-        .filter((t) => LEGACY_BUILT_IN_TEMPLATE_IDS.has(t.id))
+      const oldSampleTemplateIds = new Set([
+        'tpl-northfield-wordmark',
+        'tpl-studio-proof-seal',
+        'tpl-attribution-bar',
+      ]);
+      const userTemplates = saved.filter(
+        (template) =>
+          !template.isBuiltIn &&
+          !oldSampleTemplateIds.has(template.id),
+      );
+      const sampleIds = saved
+        .filter((template) => template.isBuiltIn || oldSampleTemplateIds.has(template.id))
         .map((t) => t.id);
 
-      let list = saved.filter((t) => !LEGACY_BUILT_IN_TEMPLATE_IDS.has(t.id));
-      if (legacyIds.length > 0) {
-        await Promise.all(legacyIds.map((id) => deleteTemplateLocal(id)));
-      }
-
-      const hasCurrentBuiltIns = list.some((t) => t.isBuiltIn);
-      if (!hasCurrentBuiltIns) {
-        const defaults = buildDefaultTemplates();
-        await Promise.all(defaults.map((t) => saveTemplateLocal(t)));
-        list = [...userTemplates, ...defaults];
+      if (sampleIds.length > 0) {
+        await Promise.all(sampleIds.map((id) => deleteTemplateLocal(id)));
       }
 
       if (!active) return;
-      setTemplates(list);
-      setSelectedTemplateId(list[0]?.id ?? null);
-
-      try {
-        const samplePhotos = await loadSamplePhotographs();
-        if (!active) return;
-        setImages(samplePhotos);
-        setSelectedImageId(samplePhotos[0]?.id ?? null);
-      } catch {
-        // Leave gallery empty if sample fetch fails
-      }
+      setTemplates(userTemplates);
+      setSelectedTemplateId(userTemplates[0]?.id ?? null);
     }
     init();
     return () => {
@@ -132,25 +117,6 @@ export default function App() {
   );
 
   const selectedImage = selectedImageIndex >= 0 ? images[selectedImageIndex] : null;
-
-  const handleLoadSamples = useCallback(async () => {
-    setLoadingSamples(true);
-    setImportError(null);
-    try {
-      const samples = await loadSamplePhotographs();
-      setImages((prev) => {
-        const existingIds = new Set(prev.map((i) => i.id));
-        const additions = samples.filter((s) => !existingIds.has(s.id));
-        return [...prev, ...additions];
-      });
-      setSelectedImageId((prev) => prev ?? samples[0]?.id ?? null);
-      setActiveView('composer');
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Unable to load sample photographs.');
-    } finally {
-      setLoadingSamples(false);
-    }
-  }, []);
 
   const handleImportFiles = useCallback(async (files: File[]) => {
     setImportError(null);
@@ -179,7 +145,7 @@ export default function App() {
     (id: string) => {
       setImages((prev) => {
         const target = prev.find((i) => i.id === id);
-        if (target && !target.isSample && target.sourceUrl.startsWith('blob:')) {
+        if (target?.sourceUrl.startsWith('blob:')) {
           URL.revokeObjectURL(target.sourceUrl);
         }
         if (target?.outputUrl?.startsWith('blob:')) {
@@ -198,7 +164,7 @@ export default function App() {
   const handleClearAllImages = useCallback(() => {
     setImages((prev) => {
       for (const item of prev) {
-        if (!item.isSample && item.sourceUrl.startsWith('blob:')) {
+        if (item.sourceUrl.startsWith('blob:')) {
           URL.revokeObjectURL(item.sourceUrl);
         }
         if (item.outputUrl?.startsWith('blob:')) {
@@ -332,7 +298,7 @@ export default function App() {
       : 0;
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#F5F6F8] text-[#171A1F]">
+    <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-[#F5F6F8] text-[#171A1F]">
       <Sidebar
         activeView={activeView}
         onSelectView={setActiveView}
@@ -378,8 +344,6 @@ export default function App() {
               images={images}
               onNavigate={setActiveView}
               onSelectTemplate={(id) => setSelectedTemplateId(id)}
-              onLoadSamples={handleLoadSamples}
-              loadingSamples={loadingSamples}
             />
           )}
 
@@ -427,8 +391,6 @@ export default function App() {
                     onImportFiles={handleImportFiles}
                     onRemoveImage={handleRemoveImage}
                     onClearAll={handleClearAllImages}
-                    onLoadSamples={handleLoadSamples}
-                    loadingSamples={loadingSamples}
                     importError={importError}
                     disabled={runningBatch}
                   />
@@ -489,8 +451,6 @@ export default function App() {
                       onImportFiles={handleImportFiles}
                       onRemoveImage={handleRemoveImage}
                       onClearAll={handleClearAllImages}
-                      onLoadSamples={handleLoadSamples}
-                      loadingSamples={loadingSamples}
                       importError={importError}
                       disabled={runningBatch}
                     />
@@ -525,7 +485,7 @@ export default function App() {
               )}
 
               {/* Bottom Batch Generation Bar */}
-              <footer className="shrink-0 border-t border-[#E2E5EA] bg-white px-4 py-3">
+              <footer className="shrink-0 border-t border-[#E2E5EA] bg-white px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] sm:px-4 sm:py-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     {runningBatch && batchProgress ? (

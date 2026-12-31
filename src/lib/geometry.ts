@@ -300,20 +300,6 @@ export function buildOutputFilename(
   throw new Error(`Unable to resolve unique filename for ${originalFilename}`);
 }
 
-export function validatePhotoFormat(filename: string, mimeType: string): { valid: boolean; error?: string } {
-  const ext = filename.toLowerCase().split('.').pop() ?? '';
-  const allowedExt = new Set(['png', 'jpg', 'jpeg', 'webp']);
-  const allowedMime = new Set(['image/png', 'image/jpeg', 'image/webp']);
-
-  if (!allowedExt.has(ext) && !allowedMime.has(mimeType)) {
-    return {
-      valid: false,
-      error: `Unsupported format for "${filename}". Import PNG, JPEG, or WebP photographs.`,
-    };
-  }
-  return { valid: true };
-}
-
 export function validateTemplateFormat(filename: string, mimeType: string): { valid: boolean; error?: string } {
   const ext = filename.toLowerCase().split('.').pop() ?? '';
   if (ext !== 'png' && mimeType !== 'image/png') {

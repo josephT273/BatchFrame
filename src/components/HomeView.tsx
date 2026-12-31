@@ -1,4 +1,4 @@
-import { ArrowRight, FolderOpen, Images, Layers, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Images, Layers, SlidersHorizontal } from 'lucide-react';
 import { formatBytes } from '../lib/geometry';
 import type { BatchImageItem, TemplateItem, ViewId } from '../types/compositor';
 
@@ -8,8 +8,6 @@ interface HomeViewProps {
   images: BatchImageItem[];
   onNavigate: (view: ViewId) => void;
   onSelectTemplate: (templateId: string) => void;
-  onLoadSamples: () => void;
-  loadingSamples: boolean;
 }
 
 export function HomeView({
@@ -18,16 +16,14 @@ export function HomeView({
   images,
   onNavigate,
   onSelectTemplate,
-  onLoadSamples,
-  loadingSamples,
 }: HomeViewProps) {
   const completedCount = images.filter((i) => i.status === 'done').length;
 
   return (
     <div className="h-full overflow-y-auto bg-white">
-      <div className="mx-auto max-w-[1040px] px-6 py-8 lg:px-10 lg:py-10">
+      <div className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
         {/* Intro */}
-        <section className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between pb-8 border-b border-[#E2E5EA]">
+        <section className="flex flex-col gap-5 border-b border-[#E2E5EA] pb-6 sm:flex-row sm:items-end sm:justify-between sm:pb-8">
           <div className="max-w-xl">
             <h1 className="text-[28px] font-semibold tracking-tight text-[#171A1F] leading-tight text-balance">
               Batch Image Compositor
@@ -36,22 +32,11 @@ export function HomeView({
               Overlay a transparent PNG template across multiple photographs with exact alpha compositing, preserved pixel dimensions, and safe batch PNG export.
             </p>
           </div>
-          <div className="flex items-center gap-2.5 shrink-0">
-            {images.length === 0 && (
-              <button
-                type="button"
-                onClick={onLoadSamples}
-                disabled={loadingSamples}
-                className="inline-flex items-center gap-2 rounded-md border border-[#CDD2DA] bg-white px-3.5 py-2 text-[13px] font-medium text-[#171A1F] hover:bg-[#F5F6F8] disabled:opacity-50 whitespace-nowrap shrink-0"
-              >
-                <FolderOpen className="h-4 w-4 text-[#525866]" aria-hidden="true" />
-                {loadingSamples ? 'Loading…' : 'Load Sample Photos'}
-              </button>
-            )}
+          <div className="flex w-full items-center gap-2.5 sm:w-auto sm:shrink-0">
             <button
               type="button"
               onClick={() => onNavigate('composer')}
-              className="inline-flex items-center gap-2 rounded-md bg-[#1D4ED8] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#1D4ED8] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#1E40AF] sm:w-auto sm:shrink-0"
             >
               Open Composer
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -60,7 +45,7 @@ export function HomeView({
         </section>
 
         {/* Three-stage workflow */}
-        <section className="py-8 border-b border-[#E2E5EA]">
+        <section className="border-b border-[#E2E5EA] py-6 sm:py-8">
           <h2 className="text-[13px] font-semibold text-[#525866] mb-4">
             Workflow
           </h2>
@@ -102,7 +87,7 @@ export function HomeView({
                 Import photographs
               </div>
               <p className="mt-1 text-[13px] text-[#525866] leading-relaxed">
-                Add PNG, JPEG, or WebP files via drag-and-drop or multi-selection. Originals stay untouched.
+                Add HEIC/HEIF and other image formats your device can decode. Originals stay untouched.
               </p>
               <div className="mt-4 text-[12px] font-mono text-[#525866] tabular-nums">
                 {images.length} in batch
@@ -134,7 +119,7 @@ export function HomeView({
         </section>
 
         {/* Recent Templates */}
-        <section className="pt-8">
+        <section className="pt-6 sm:pt-8">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-[13px] font-semibold text-[#525866]">
               Saved Templates

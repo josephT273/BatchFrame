@@ -53,7 +53,6 @@ export interface BatchImageItem {
   width: number;
   height: number;
   sourceUrl: string;
-  isSample?: boolean;
   status: ImageStatus;
   error?: string;
   outputFilename?: string;

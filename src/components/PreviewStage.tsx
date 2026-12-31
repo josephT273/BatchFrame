@@ -161,7 +161,7 @@ export function PreviewStage({
       </div>
 
       {/* Stage Canvas */}
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden p-5">
+      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3 sm:p-5">
         {!image ? (
           <div className="flex flex-col items-center justify-center text-center text-[#6C7382] max-w-xs">
             <ImageIcon className="h-10 w-10 stroke-[1.5]" aria-hidden="true" />
@@ -178,7 +178,7 @@ export function PreviewStage({
             <canvas
               ref={compositeCanvasRef}
               data-testid="preview-canvas"
-              className={`block max-h-[calc(100vh-230px)] max-w-full w-auto h-auto object-contain ${
+              className={`block max-h-[calc(100dvh-230px)] max-w-full w-auto h-auto object-contain ${
                 previewMode === 'original' ? 'hidden' : ''
               }`}
             />
@@ -188,7 +188,7 @@ export function PreviewStage({
               <img
                 src={image.sourceUrl}
                 alt={`Original ${image.filename}`}
-                className="block max-h-[calc(100vh-230px)] max-w-full w-auto h-auto object-contain"
+                className="block max-h-[calc(100dvh-230px)] max-w-full w-auto h-auto object-contain"
               />
             )}
 

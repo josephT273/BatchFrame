@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { FolderOpen, ImagePlus, Trash2, Upload, X } from 'lucide-react';
+import { ImagePlus, Trash2, Upload, X } from 'lucide-react';
 import { formatBytes } from '../lib/geometry';
 import type { BatchImageItem } from '../types/compositor';
 
@@ -10,8 +10,6 @@ interface ImageGalleryProps {
   onImportFiles: (files: File[]) => void;
   onRemoveImage: (id: string) => void;
   onClearAll: () => void;
-  onLoadSamples: () => void;
-  loadingSamples: boolean;
   importError: string | null;
   disabled?: boolean;
 }
@@ -39,8 +37,6 @@ export function ImageGallery({
   onImportFiles,
   onRemoveImage,
   onClearAll,
-  onLoadSamples,
-  loadingSamples,
   importError,
   disabled,
 }: ImageGalleryProps) {
@@ -108,7 +104,7 @@ export function ImageGallery({
           ref={inputRef}
           type="file"
           multiple
-          accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+          accept="*/*"
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []);
             if (files.length > 0) onImportFiles(files);
@@ -132,26 +128,15 @@ export function ImageGallery({
               Drop photographs here
             </p>
             <p className="mt-1 text-[11px] text-[#6C7382]">
-              PNG, JPEG, or WebP. Multi-select supported.
+              HEIC/HEIF and other image formats supported by your device.
             </p>
-            <div className="mt-4 flex flex-col gap-2 w-full">
-              <button
-                type="button"
-                onClick={() => inputRef.current?.click()}
-                className="w-full rounded-md bg-[#1D4ED8] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-[#1E40AF]"
-              >
-                Choose Files
-              </button>
-              <button
-                type="button"
-                disabled={loadingSamples}
-                onClick={onLoadSamples}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-[#CDD2DA] bg-white px-3 py-1.5 text-[12px] font-medium text-[#171A1F] hover:bg-[#F5F6F8] disabled:opacity-50"
-              >
-                <FolderOpen className="h-3.5 w-3.5 text-[#525866]" aria-hidden="true" />
-                {loadingSamples ? 'Loading…' : 'Load Samples'}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="mt-4 w-full rounded-md bg-[#1D4ED8] px-3 py-2 text-[12px] font-medium text-white hover:bg-[#1E40AF]"
+            >
+              Choose images
+            </button>
           </div>
         ) : (
           images.map((item) => {
