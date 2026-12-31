@@ -27,7 +27,7 @@ func encodedPNG(t *testing.T, c color.NRGBA) string {
 }
 
 func TestExportPNGWritesToDirectoryAndResolvesCollisions(t *testing.T) {
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "new", "nested", "exports")
 	service := &CompositorService{}
 	blue := encodedPNG(t, color.NRGBA{B: 255, A: 255})
 
@@ -40,6 +40,9 @@ func TestExportPNGWritesToDirectoryAndResolvesCollisions(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "photo.png")); err != nil {
 		t.Fatalf("PNG was not written to the selected directory: %v", err)
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		t.Fatalf("export directory was not created: info=%v err=%v", info, err)
 	}
 
 	renamed, err := service.ExportPNG(dir, "photo.png", blue, "rename")

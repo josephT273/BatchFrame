@@ -9,6 +9,19 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'wails-runtime-loader',
+        transformIndexHtml: {
+          order: 'post',
+          handler() {
+            return [{
+              tag: 'script',
+              attrs: { type: 'module', src: '/wails/runtime.js' },
+              injectTo: 'head',
+            }];
+          },
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
