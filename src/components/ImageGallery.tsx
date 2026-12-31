@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { ImagePlus, Trash2, Upload, X } from 'lucide-react';
+import { ImagePlus, LoaderCircle, Trash2, Upload, X } from 'lucide-react';
 import { formatBytes } from '../lib/geometry';
-import type { BatchImageItem } from '../types/compositor';
+import type { BatchImageItem, ImageImportProgress } from '../types/compositor';
 
 interface ImageGalleryProps {
   images: BatchImageItem[];
@@ -11,10 +11,12 @@ interface ImageGalleryProps {
   onRemoveImage: (id: string) => void;
   onClearAll: () => void;
   importError: string | null;
+  importProgress: ImageImportProgress | null;
   disabled?: boolean;
 }
 
 const STATUS_LABEL: Record<BatchImageItem['status'], string> = {
+  loading: 'Loading…',
   pending: 'Pending',
   processing: 'Processing…',
   done: 'Done',
@@ -23,6 +25,7 @@ const STATUS_LABEL: Record<BatchImageItem['status'], string> = {
 };
 
 const STATUS_CLASS: Record<BatchImageItem['status'], string> = {
+  loading: 'text-[#1D4ED8]',
   pending: 'text-[#6C7382]',
   processing: 'text-[#1D4ED8]',
   done: 'text-[#15803D]',
@@ -38,15 +41,17 @@ export function ImageGallery({
   onRemoveImage,
   onClearAll,
   importError,
+  importProgress,
   disabled,
 }: ImageGalleryProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const selectionDisabled = disabled || importProgress !== null;
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    if (disabled) return;
+    if (selectionDisabled) return;
     const files = Array.from(e.dataTransfer.files ?? []);
     if (files.length > 0) {
       onImportFiles(files);
@@ -58,7 +63,7 @@ export function ImageGallery({
       aria-label="Imported photographs"
       onDragOver={(e) => {
         e.preventDefault();
-        if (!disabled) setDragging(true);
+        if (!selectionDisabled) setDragging(true);
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={handleDrop}
@@ -79,7 +84,7 @@ export function ImageGallery({
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            disabled={disabled}
+            disabled={selectionDisabled}
             onClick={() => inputRef.current?.click()}
             className="inline-flex h-8 items-center gap-1 rounded-md border border-[#CDD2DA] bg-white px-2.5 text-[12px] font-medium text-[#171A1F] hover:bg-[#F5F6F8] disabled:opacity-50 whitespace-nowrap"
           >
@@ -89,7 +94,7 @@ export function ImageGallery({
           {images.length > 0 && (
             <button
               type="button"
-              disabled={disabled}
+              disabled={selectionDisabled}
               onClick={onClearAll}
               aria-label="Clear all imported photographs"
               title="Clear gallery"
@@ -104,7 +109,7 @@ export function ImageGallery({
           ref={inputRef}
           type="file"
           multiple
-          accept="*/*"
+          disabled={selectionDisabled}
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []);
             if (files.length > 0) onImportFiles(files);
@@ -117,6 +122,28 @@ export function ImageGallery({
       {importError && (
         <div role="alert" className="mx-3 mt-2.5 rounded-md bg-[#FEF2F2] px-2.5 py-2 text-[11px] text-[#B91C1C]">
           {importError}
+        </div>
+      )}
+
+      {importProgress && (
+        <div className="mx-3 mt-2.5 space-y-1.5" aria-live="polite">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#1D4ED8]">
+            <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            Loading images {importProgress.completed}/{importProgress.total}
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Image import progress"
+            aria-valuemin={0}
+            aria-valuemax={importProgress.total}
+            aria-valuenow={importProgress.completed}
+            className="h-1 w-full overflow-hidden rounded-full bg-[#E9ECF0]"
+          >
+            <div
+              className="h-full bg-[#1D4ED8] transition-[width] duration-200"
+              style={{ width: `${(importProgress.completed / importProgress.total) * 100}%` }}
+            />
+          </div>
         </div>
       )}
 
@@ -152,21 +179,34 @@ export function ImageGallery({
               >
                 <button
                   type="button"
+                  disabled={item.status === 'loading'}
                   onClick={() => onSelectImage(item.id)}
                   className="flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-[#1D4ED8] rounded"
                 >
-                  <img
-                    src={item.sourceUrl}
-                    alt={item.filename}
-                    className="h-10 w-10 shrink-0 rounded border border-[#E2E5EA] object-cover bg-[#ECEEF2]"
-                  />
+                  {item.status === 'loading' ? (
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[#E2E5EA] bg-white text-[#1D4ED8]">
+                      <LoaderCircle className="h-4 w-4 animate-spin" aria-label="Loading image" />
+                    </div>
+                  ) : (
+                    <img
+                      src={item.sourceUrl}
+                      alt={item.filename}
+                      className="h-10 w-10 shrink-0 rounded border border-[#E2E5EA] object-cover bg-[#ECEEF2]"
+                    />
+                  )}
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[12px] font-medium text-[#171A1F]">
                       {item.filename}
                     </div>
                     <div className="mt-0.5 flex items-center gap-1 text-[11px] font-mono tabular-nums text-[#6C7382] whitespace-nowrap overflow-hidden">
-                      <span>{item.width}×{item.height}</span>
-                      <span aria-hidden="true">·</span>
+                      {item.status === 'loading' ? (
+                        <span>Preparing preview…</span>
+                      ) : (
+                        <>
+                          <span>{item.width}×{item.height}</span>
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
                       <span>{formatBytes(item.fileSize)}</span>
                     </div>
                     <div className={`mt-0.5 text-[11px] font-medium ${STATUS_CLASS[item.status]}`}>
@@ -178,7 +218,7 @@ export function ImageGallery({
 
                 <button
                   type="button"
-                  disabled={disabled}
+                  disabled={selectionDisabled}
                   onClick={() => onRemoveImage(item.id)}
                   aria-label={`Remove ${item.filename}`}
                   className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[#6C7382] opacity-70 hover:opacity-100 hover:bg-[#FEE2E2] hover:text-[#DC2626] disabled:opacity-30"

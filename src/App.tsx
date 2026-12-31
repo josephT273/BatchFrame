@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Menu, Play, Square } from 'lucide-react';
+import { LoaderCircle, Menu, Play, Square } from 'lucide-react';
 import { GenerateDialog, SummaryDialog } from './components/BatchModals';
 import { ConfigPanel } from './components/ConfigPanel';
 import { HomeView } from './components/HomeView';
@@ -27,6 +27,7 @@ import {
   type BatchSummary,
   type CompositionConfig,
   type FilenameConflictMode,
+  type ImageImportProgress,
   type PreviewMode,
   type TemplateItem,
   type ViewId,
@@ -52,6 +53,7 @@ export default function App() {
   const [images, setImages] = useState<BatchImageItem[]>([]);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [importProgress, setImportProgress] = useState<ImageImportProgress | null>(null);
 
   const [config, setConfig] = useState<CompositionConfig>(() => {
     const initial = loadSettingsLocal();
@@ -112,31 +114,70 @@ export default function App() {
     [templates, selectedTemplateId],
   );
 
+  const availableImages = useMemo(
+    () => images.filter((image) => image.status !== 'loading'),
+    [images],
+  );
   const selectedImageIndex = useMemo(
-    () => images.findIndex((i) => i.id === selectedImageId),
-    [images, selectedImageId],
+    () => availableImages.findIndex((image) => image.id === selectedImageId),
+    [availableImages, selectedImageId],
   );
 
-  const selectedImage = selectedImageIndex >= 0 ? images[selectedImageIndex] : null;
+  const selectedImage = selectedImageIndex >= 0 ? availableImages[selectedImageIndex] : null;
 
   const handleImportFiles = useCallback(async (files: File[]) => {
+    if (files.length === 0) return;
     setImportError(null);
-    const decoded: BatchImageItem[] = [];
+    const queued = files.map((file) => {
+      const id = `img-${crypto.randomUUID()}`;
+      return {
+        file,
+        id,
+        placeholder: {
+          id,
+          filename: file.name,
+          mimeType: file.type,
+          fileSize: file.size,
+          width: 0,
+          height: 0,
+          sourceUrl: '',
+          status: 'loading' as const,
+        },
+      };
+    });
+    setImages((prev) => [...prev, ...queued.map((entry) => entry.placeholder)]);
+    setImportProgress({ total: files.length, completed: 0 });
+
     const errors: string[] = [];
+    const processingOrder = queued
+      .map((_, index) => index)
+      .sort((left, right) => queued[left].file.size - queued[right].file.size);
+    let nextIndex = 0;
+    let completed = 0;
+    const workerCount = Math.min(4, queued.length);
 
-    for (const file of files) {
-      try {
-        const item = await decodePhotoFile(file);
-        decoded.push(item);
-      } catch (err) {
-        errors.push(err instanceof Error ? err.message : `Failed to import ${file.name}`);
-      }
-    }
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (nextIndex < processingOrder.length) {
+          const entry = queued[processingOrder[nextIndex++]];
+          try {
+            const decoded = await decodePhotoFile(entry.file, entry.id);
+            setImages((prev) =>
+              prev.map((image) => (image.id === entry.id ? decoded : image)),
+            );
+            setSelectedImageId((prev) => prev ?? entry.id);
+          } catch (err) {
+            setImages((prev) => prev.filter((image) => image.id !== entry.id));
+            errors.push(err instanceof Error ? err.message : `Failed to import ${entry.file.name}`);
+          } finally {
+            completed++;
+            setImportProgress({ total: files.length, completed });
+          }
+        }
+      }),
+    );
 
-    if (decoded.length > 0) {
-      setImages((prev) => [...prev, ...decoded]);
-      setSelectedImageId((prev) => prev ?? decoded[0].id);
-    }
+    setImportProgress(null);
     if (errors.length > 0) {
       setImportError(errors[0]);
     }
@@ -228,6 +269,10 @@ export default function App() {
       setBatchError('Import at least one photograph before generating.');
       return;
     }
+    if (importProgress) {
+      setBatchError('Wait for the selected photographs to finish loading before generating.');
+      return;
+    }
     const validation = validateCompositionConfig(config);
     if (!validation.valid) {
       setBatchError(validation.errors[0]);
@@ -296,6 +341,10 @@ export default function App() {
   const progressPct =
     batchProgress && batchProgress.total > 0
       ? Math.round((batchProgress.completed / batchProgress.total) * 100)
+      : 0;
+  const importProgressPct =
+    importProgress && importProgress.total > 0
+      ? Math.round((importProgress.completed / importProgress.total) * 100)
       : 0;
 
   return (
@@ -393,6 +442,7 @@ export default function App() {
                     onRemoveImage={handleRemoveImage}
                     onClearAll={handleClearAllImages}
                     importError={importError}
+                    importProgress={importProgress}
                     disabled={runningBatch}
                   />
                 </div>
@@ -401,19 +451,19 @@ export default function App() {
                   <PreviewStage
                     image={selectedImage}
                     imageIndex={selectedImageIndex}
-                    totalImages={images.length}
+                    totalImages={availableImages.length}
                     template={selectedTemplate}
                     config={config}
                     previewMode={previewMode}
                     onChangePreviewMode={setPreviewMode}
                     onPrev={() => {
                       if (selectedImageIndex > 0) {
-                        setSelectedImageId(images[selectedImageIndex - 1].id);
+                        setSelectedImageId(availableImages[selectedImageIndex - 1].id);
                       }
                     }}
                     onNext={() => {
-                      if (selectedImageIndex < images.length - 1) {
-                        setSelectedImageId(images[selectedImageIndex + 1].id);
+                      if (selectedImageIndex < availableImages.length - 1) {
+                        setSelectedImageId(availableImages[selectedImageIndex + 1].id);
                       }
                     }}
                   />
@@ -453,6 +503,7 @@ export default function App() {
                       onRemoveImage={handleRemoveImage}
                       onClearAll={handleClearAllImages}
                       importError={importError}
+                      importProgress={importProgress}
                       disabled={runningBatch}
                     />
                   </div>
@@ -506,6 +557,31 @@ export default function App() {
                           />
                         </div>
                       </div>
+                    ) : importProgress ? (
+                      <div className="max-w-md space-y-1">
+                        <div className="flex items-center justify-between text-[12px]">
+                          <span className="inline-flex items-center gap-1.5 font-medium text-[#1D4ED8]">
+                            <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            Loading images
+                          </span>
+                          <span className="font-mono tabular-nums text-[#525866] ml-2">
+                            {importProgress.completed}/{importProgress.total} ({importProgressPct}%)
+                          </span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label="Image import progress"
+                          aria-valuemin={0}
+                          aria-valuemax={importProgress.total}
+                          aria-valuenow={importProgress.completed}
+                          className="h-1.5 w-full overflow-hidden rounded-full bg-[#E9ECF0]"
+                        >
+                          <div
+                            className="h-full bg-[#1D4ED8] transition-[width] duration-150"
+                            style={{ width: `${importProgressPct}%` }}
+                          />
+                        </div>
+                      </div>
                     ) : batchError ? (
                       <p role="alert" className="text-[12px] font-medium text-[#DC2626]">
                         {batchError}
@@ -550,11 +626,16 @@ export default function App() {
                     ) : (
                       <button
                         type="button"
+                        disabled={importProgress !== null}
                         onClick={handleOpenGenerate}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-[#1D4ED8] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 rounded-md bg-[#1D4ED8] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap disabled:opacity-50"
                       >
-                        <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                        Generate
+                        {importProgress ? (
+                          <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                        )}
+                        {importProgress ? 'Loading images…' : 'Generate'}
                       </button>
                     )}
                   </div>

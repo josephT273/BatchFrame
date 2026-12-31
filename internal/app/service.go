@@ -104,7 +104,6 @@ func (s *CompositorService) PickPhotographs() ([]string, error) {
 	}
 	return application.OpenFileDialog().
 		SetTitle("Import Photographs").
-		AddFilter("Images", "*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp;*.tif;*.tiff").
 		AddFilter("All files", "*").
 		PromptForMultipleSelection()
 }

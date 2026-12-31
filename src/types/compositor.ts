@@ -17,7 +17,12 @@ export type FilenameConflictMode = 'rename' | 'overwrite' | 'skip';
 
 export type PreviewMode = 'composite' | 'original' | 'compare';
 
-export type ImageStatus = 'pending' | 'processing' | 'done' | 'failed' | 'skipped';
+export type ImageStatus = 'loading' | 'pending' | 'processing' | 'done' | 'failed' | 'skipped';
+
+export interface ImageImportProgress {
+  total: number;
+  completed: number;
+}
 
 export interface CompositionConfig {
   position: PositionPreset;

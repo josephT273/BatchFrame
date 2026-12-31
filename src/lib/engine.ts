@@ -18,7 +18,7 @@ import type {
   TemplateItem,
 } from '../types/compositor';
 
-export async function decodePhotoFile(file: File): Promise<BatchImageItem> {
+export async function decodePhotoFile(file: File, id = `img-${crypto.randomUUID()}`): Promise<BatchImageItem> {
   const imageFile = await decodeImageFile(file);
   const sourceUrl = URL.createObjectURL(imageFile);
   try {
@@ -27,7 +27,7 @@ export async function decodePhotoFile(file: File): Promise<BatchImageItem> {
       throw new Error(`Decoded dimensions are invalid for "${file.name}".`);
     }
     return {
-      id: `img-${crypto.randomUUID()}`,
+      id,
       filename: file.name,
       mimeType: file.type || imageFile.type,
       fileSize: file.size,
