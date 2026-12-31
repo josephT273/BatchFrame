@@ -1,0 +1,61 @@
+version: '3'
+
+vars:
+  APP_NAME: plateform
+  BIN_DIR: bin
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+  GOOS: '{{.GOOS | default OS}}'
+
+includes:
+  common: ./build/Taskfile.yml
+  linux: ./build/linux/Taskfile.yml
+  windows: ./build/windows/Taskfile.yml
+  darwin: ./build/darwin/Taskfile.yml
+
+tasks:
+  build:
+    summary: Builds the application for the current or target OS
+    deps:
+      - task: common:build:frontend
+    cmds:
+      - task: "{{.GOOS}}:build"
+
+  package:
+    summary: Packages a production build of the application
+    cmds:
+      - task: "{{.GOOS}}:package"
+
+  run:
+    summary: Runs the built application binary
+    cmds:
+      - task: "{{.GOOS}}:run"
+
+  dev:
+    summary: Runs the application in development mode with live reload
+    cmds:
+      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+
+  bindings:
+    summary: Generates TypeScript bindings from Go services
+    cmds:
+      - task: common:generate:bindings
+
+  test:
+    summary: Runs Go and frontend unit tests
+    cmds:
+      - go test -v ./...
+      - bunx tsx --test src/lib/compositor.test.ts
+
+  build:linux:
+    summary: Cross-compiles or builds the Linux amd64 binary
+    cmds:
+      - task: linux:build
+        vars:
+          ARCH: '{{.ARCH | default "amd64"}}'
+
+  build:windows:
+    summary: Cross-compiles or builds the Windows amd64 binary
+    cmds:
+      - task: windows:build
+        vars:
+          ARCH: '{{.ARCH | default "amd64"}}'

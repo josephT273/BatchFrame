@@ -1,0 +1,6 @@
+{
+  "name": "Plateform",
+  "description": "A cross-platform Wails 3 batch image compositor for applying transparent PNG templates to multiple photographs with pixel-accurate alpha compositing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
