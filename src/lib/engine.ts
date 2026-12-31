@@ -328,6 +328,7 @@ export async function runBatchComposition(options: RunBatchOptions): Promise<Bat
 
   return {
     outputDirectory,
+    conflictMode: conflictMode ?? settings.conflictMode,
     total: images.length,
     succeeded,
     failed,

@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Archive, CheckCircle2, Download, X, XCircle } from 'lucide-react';
 import { downloadBatchAsZip, triggerBlobDownload } from '../lib/engine';
 import { formatBytes } from '../lib/geometry';
+import { isWailsRuntime } from '../lib/bridge';
+import { exportPNGToDirectory } from '../lib/nativeExport';
 import type {
   AppSettings,
   BatchSummary,
@@ -15,6 +17,7 @@ interface GenerateDialogProps {
   template: TemplateItem;
   settings: AppSettings;
   onCancel: () => void;
+  onChooseDirectory: () => Promise<string | null>;
   onConfirm: (outputDirectory: string, conflictMode: FilenameConflictMode) => void;
 }
 
@@ -24,11 +27,14 @@ export function GenerateDialog({
   template,
   settings,
   onCancel,
+  onChooseDirectory,
   onConfirm,
 }: GenerateDialogProps) {
   const [outputDir, setOutputDir] = useState(settings.defaultExportDir);
   const [conflictMode, setConflictMode] = useState<FilenameConflictMode>(settings.conflictMode);
   const [overwriteConfirmed, setOverwriteConfirmed] = useState(false);
+  const [choosingDirectory, setChoosingDirectory] = useState(false);
+  const [directoryError, setDirectoryError] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -81,16 +87,48 @@ export function GenerateDialog({
             >
               Output directory
             </label>
-            <input
-              id="export-directory-input"
-              type="text"
-              value={outputDir}
-              onChange={(e) => setOutputDir(e.target.value)}
-              className="h-9 w-full rounded-md border border-[#CDD2DA] px-3 font-mono text-[12px] text-[#171A1F] focus:border-[#1D4ED8] focus:outline-none"
-            />
+            <div className="flex gap-2">
+              <input
+                id="export-directory-input"
+                type="text"
+                value={outputDir}
+                onChange={(e) => setOutputDir(e.target.value)}
+                className="h-9 min-w-0 flex-1 rounded-md border border-[#CDD2DA] px-3 font-mono text-[12px] text-[#171A1F] focus:border-[#1D4ED8] focus:outline-none"
+              />
+              {isWailsRuntime() && (
+                <button
+                  type="button"
+                  disabled={choosingDirectory}
+                  onClick={async () => {
+                    setChoosingDirectory(true);
+                    setDirectoryError(null);
+                    try {
+                      const directory = await onChooseDirectory();
+                      if (directory) setOutputDir(directory);
+                    } catch (error) {
+                      setDirectoryError(
+                        error instanceof Error ? error.message : 'Unable to choose an export folder.',
+                      );
+                    } finally {
+                      setChoosingDirectory(false);
+                    }
+                  }}
+                  className="shrink-0 rounded-md border border-[#CDD2DA] bg-white px-3 text-[12px] font-medium text-[#171A1F] hover:bg-[#F5F6F8] disabled:opacity-50"
+                >
+                  {choosingDirectory ? 'Opening…' : 'Choose'}
+                </button>
+              )}
+            </div>
             <p className="mt-1 text-[11px] text-[#6C7382]">
-              In browser preview mode, outputs are packaged directly for download as individual PNGs or a single ZIP archive.
+              {isWailsRuntime()
+                ? 'Exported PNGs are saved directly into this folder.'
+                : 'Browser preview exports to your browser’s Downloads folder.'}
             </p>
+            {directoryError && (
+              <p role="alert" className="mt-1 text-[11px] text-[#B91C1C]">
+                {directoryError}
+              </p>
+            )}
           </div>
 
           <div>
@@ -158,20 +196,99 @@ interface SummaryDialogProps {
 }
 
 export function SummaryDialog({ summary, onClose }: SummaryDialogProps) {
-  const [zipping, setZipping] = useState(false);
-  const [zipError, setZipError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const [exportedNames, setExportedNames] = useState<Record<string, string>>({});
+  const [targetDirectory, setTargetDirectory] = useState(summary?.outputDirectory ?? '');
+
+  useEffect(() => {
+    setTargetDirectory(summary?.outputDirectory ?? '');
+    setExportedNames({});
+    setExportError(null);
+    setExportMessage(null);
+    setExporting(false);
+  }, [summary]);
 
   if (!summary) return null;
 
-  const handleDownloadZip = async () => {
-    setZipping(true);
-    setZipError(null);
+  const handleExportOne = async (result: BatchSummary['results'][number]) => {
+    if (!result.outputBlob) return;
+    setExporting(true);
+    setExportError(null);
+    setExportMessage(null);
     try {
-      await downloadBatchAsZip(summary.results, 'plateform-batch-exports.zip');
+      if (isWailsRuntime()) {
+        const exported = await exportPNGToDirectory(
+          summary.outputDirectory,
+          result.outputFilename,
+          result.outputBlob,
+          summary.conflictMode ?? 'rename',
+        );
+        setTargetDirectory(exported.outputDirectory);
+        setExportedNames((names) => ({ ...names, [result.imageId]: exported.filename }));
+        setExportMessage(
+          exported.skipped
+            ? `${exported.filename} already exists and was skipped.`
+            : `Exported to ${exported.outputPath}`,
+        );
+      } else {
+        triggerBlobDownload(result.outputBlob, result.outputFilename);
+      }
     } catch (err) {
-      setZipError(err instanceof Error ? err.message : 'Failed to create ZIP archive.');
+      setExportError(err instanceof Error ? err.message : `Failed to export ${result.outputFilename}.`);
     } finally {
-      setZipping(false);
+      setExporting(false);
+    }
+  };
+
+  const handleExportAll = async () => {
+    setExporting(true);
+    setExportError(null);
+    setExportMessage(null);
+    try {
+      if (!isWailsRuntime()) {
+        await downloadBatchAsZip(summary.results, 'plateform-batch-exports.zip');
+        setExportMessage('ZIP export sent to your browser Downloads folder.');
+        return;
+      }
+
+      const failures: string[] = [];
+      let exportedCount = 0;
+      let skippedCount = 0;
+      let resolvedDirectory = summary.outputDirectory;
+      for (const result of summary.results) {
+        if (result.status !== 'done' || !result.outputBlob) continue;
+        try {
+          const exported = await exportPNGToDirectory(
+            summary.outputDirectory,
+            result.outputFilename,
+            result.outputBlob,
+            summary.conflictMode ?? 'rename',
+          );
+          resolvedDirectory = exported.outputDirectory;
+          setTargetDirectory(resolvedDirectory);
+          setExportedNames((names) => ({ ...names, [result.imageId]: exported.filename }));
+          if (exported.skipped) skippedCount++;
+          else exportedCount++;
+        } catch (error) {
+          failures.push(
+            `${result.outputFilename}: ${error instanceof Error ? error.message : 'Export failed.'}`,
+          );
+        }
+      }
+      if (failures.length > 0) {
+        setExportError(failures.join('\n'));
+      } else {
+        const skipped = skippedCount > 0 ? `; skipped ${skippedCount} existing` : '';
+        setExportMessage(
+          `Exported ${exportedCount} PNG${exportedCount === 1 ? '' : 's'}${skipped} to ${resolvedDirectory}`,
+        );
+      }
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Unable to export the batch.');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -217,7 +334,7 @@ export function SummaryDialog({ summary, onClose }: SummaryDialogProps) {
               {summary.results.map((r) => (
                 <tr key={r.imageId}>
                   <td className="py-2.5 pr-3 font-mono text-[#171A1F] truncate max-w-[210px]">
-                    {r.outputFilename}
+                    {exportedNames[r.imageId] ?? r.outputFilename}
                     {r.error && (
                       <div className="font-sans text-[11px] text-[#DC2626] mt-0.5">
                         {r.error}
@@ -249,11 +366,12 @@ export function SummaryDialog({ summary, onClose }: SummaryDialogProps) {
                     {r.status === 'done' && r.outputBlob && (
                       <button
                         type="button"
-                        onClick={() => triggerBlobDownload(r.outputBlob!, r.outputFilename)}
+                        disabled={exporting}
+                        onClick={() => void handleExportOne(r)}
                         className="inline-flex items-center gap-1 rounded border border-[#CDD2DA] bg-white px-2 py-1 text-[11px] font-medium text-[#171A1F] hover:bg-[#F5F6F8]"
                       >
                         <Download className="h-3 w-3" aria-hidden="true" />
-                        PNG
+                        Export
                       </button>
                     )}
                   </td>
@@ -262,16 +380,21 @@ export function SummaryDialog({ summary, onClose }: SummaryDialogProps) {
             </tbody>
           </table>
 
-          {zipError && (
-            <p role="alert" className="mt-3 rounded-md bg-[#FEF2F2] px-3 py-2 text-[12px] text-[#B91C1C]">
-              {zipError}
+          {exportError && (
+            <p role="alert" className="mt-3 whitespace-pre-wrap rounded-md bg-[#FEF2F2] px-3 py-2 text-[12px] text-[#B91C1C]">
+              {exportError}
+            </p>
+          )}
+          {exportMessage && (
+            <p role="status" className="mt-3 rounded-md bg-[#ECFDF5] px-3 py-2 text-[12px] text-[#166534]">
+              {exportMessage}
             </p>
           )}
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-[#E2E5EA] px-5 py-3.5 bg-[#FAFAFB]">
           <span className="truncate font-mono text-[11px] text-[#6C7382]">
-            Target: {summary.outputDirectory}
+            {isWailsRuntime() ? `Folder: ${targetDirectory}` : 'Browser exports go to Downloads.'}
           </span>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -283,12 +406,12 @@ export function SummaryDialog({ summary, onClose }: SummaryDialogProps) {
             </button>
             <button
               type="button"
-              disabled={summary.succeeded === 0 || zipping}
-              onClick={handleDownloadZip}
+              disabled={summary.succeeded === 0 || exporting}
+              onClick={handleExportAll}
               className="inline-flex items-center gap-1.5 rounded-md bg-[#1D4ED8] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#1E40AF] disabled:opacity-50"
             >
               <Archive className="h-4 w-4" aria-hidden="true" />
-              {zipping ? 'Packaging…' : 'Download All (ZIP)'}
+              {exporting ? 'Exporting…' : 'Export All'}
             </button>
           </div>
         </div>

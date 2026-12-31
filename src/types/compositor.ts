@@ -95,6 +95,7 @@ export interface BatchResultItem {
 
 export interface BatchSummary {
   outputDirectory: string;
+  conflictMode?: FilenameConflictMode;
   total: number;
   succeeded: number;
   failed: number;

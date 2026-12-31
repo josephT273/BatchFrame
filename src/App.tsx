@@ -10,6 +10,7 @@ import { Sidebar } from './components/Sidebar';
 import { TemplatesView } from './components/TemplatesView';
 import { decodePhotoFile, runBatchComposition } from './lib/engine';
 import { validateCompositionConfig } from './lib/geometry';
+import { chooseExportDirectory } from './lib/nativeExport';
 import {
   deleteTemplateLocal,
   loadSavedTemplates,
@@ -580,6 +581,10 @@ export default function App() {
           template={selectedTemplate}
           settings={settings}
           onCancel={() => setGenerateDialogOpen(false)}
+          onChooseDirectory={async () => {
+            const directory = await chooseExportDirectory();
+            return directory || null;
+          }}
           onConfirm={handleConfirmBatch}
         />
       )}
