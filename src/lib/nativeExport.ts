@@ -14,10 +14,14 @@ export interface NativeExportResult {
   skipped: boolean;
 }
 
-function callService<T>(methodName: string, ...args: unknown[]): Promise<T> {
-  const runtime = (window as Window & { wails?: WailsRuntime }).wails;
-  if (!runtime?.Call?.ByName) {
-    throw new Error('Native export is only available in the Plateform desktop app.');
+async function callService<T>(methodName: string, ...args: unknown[]): Promise<T> {
+  let runtime = (window as Window & { wails?: WailsRuntime }).wails;
+  if (typeof runtime?.Call?.ByName !== 'function') {
+    const runtimePath = '/wails/runtime.js';
+    runtime = await import(/* @vite-ignore */ runtimePath) as WailsRuntime;
+  }
+  if (typeof runtime?.Call?.ByName !== 'function') {
+    throw new Error('Wails runtime loaded without the native service call API.');
   }
   return runtime.Call.ByName(methodName, ...args) as Promise<T>;
 }
