@@ -1,0 +1,27 @@
+version: '3'
+
+vars:
+  APP_NAME: '{{.APP_NAME | default "plateform"}}'
+  BIN_DIR: '{{.BIN_DIR | default "bin"}}'
+  ARCH: '{{.ARCH | default ARCH}}'
+
+tasks:
+  build:
+    summary: Builds the application for Linux
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - '{{if eq .DEV "true"}}GOOS=linux GOARCH={{.ARCH}} go build -tags dev -o {{.BIN_DIR}}/{{.APP_NAME}} .{{else}}GOOS=linux GOARCH={{.ARCH}} go build -tags production -ldflags "-w -s" -o {{.BIN_DIR}}/{{.APP_NAME}} .{{end}}'
+    env:
+      CGO_ENABLED: 1
+
+  package:
+    summary: Packages the Linux production binary
+    deps:
+      - build
+    cmds:
+      - echo "Packaged binary at {{.BIN_DIR}}/{{.APP_NAME}}"
+
+  run:
+    summary: Runs the built Linux binary
+    cmds:
+      - ./{{.BIN_DIR}}/{{.APP_NAME}}

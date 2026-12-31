@@ -1,0 +1,27 @@
+version: '3'
+
+vars:
+  APP_NAME: '{{.APP_NAME | default "plateform"}}'
+  BIN_DIR: '{{.BIN_DIR | default "bin"}}'
+  ARCH: '{{.ARCH | default ARCH}}'
+
+tasks:
+  build:
+    summary: Builds the application for Windows
+    deps:
+      - task: common:build:frontend
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - '{{if eq .DEV "true"}}GOOS=windows GOARCH={{.ARCH}} go build -tags dev -o {{.BIN_DIR}}/{{.APP_NAME}}.exe .{{else}}GOOS=windows GOARCH={{.ARCH}} go build -tags production -ldflags "-w -s -H=windowsgui" -o {{.BIN_DIR}}/{{.APP_NAME}}.exe .{{end}}'
+
+  package:
+    summary: Packages the Windows production binary
+    deps:
+      - build
+    cmds:
+      - echo "Packaged binary at {{.BIN_DIR}}/{{.APP_NAME}}.exe"
+
+  run:
+    summary: Runs the built Windows binary
+    cmds:
+      - ./{{.BIN_DIR}}/{{.APP_NAME}}.exe

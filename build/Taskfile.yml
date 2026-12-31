@@ -1,0 +1,49 @@
+version: '3'
+
+tasks:
+  install:frontend:deps:
+    summary: Installs frontend dependencies with Bun
+    dir: .
+    sources:
+      - package.json
+      - bun.lock
+    generates:
+      - node_modules/.bin/vite
+    cmds:
+      - bun install
+
+  build:frontend:
+    summary: Builds the Vite React frontend into ./dist
+    dir: .
+    deps:
+      - install:frontend:deps
+    sources:
+      - index.html
+      - src/**/*
+      - vite.config.ts
+      - tsconfig.json
+      - package.json
+    generates:
+      - dist/index.html
+    cmds:
+      - bun run build
+
+  dev:frontend:
+    summary: Runs the Vite development server for wails3 dev
+    dir: .
+    deps:
+      - install:frontend:deps
+    cmds:
+      - bunx vite --port {{.VITE_PORT | default 9245}} --strictPort
+
+  generate:bindings:
+    summary: Generates Wails 3 TypeScript bindings for Go services
+    cmds:
+      - wails3 generate bindings -ts -d src/bindings
+
+  ensure:dist:
+    summary: Ensures ./dist exists before Go compiles embed.FS
+    status:
+      - test -f dist/index.html
+    cmds:
+      - task: build:frontend
