@@ -91,7 +91,7 @@ func (s *CompositorService) PickTemplateFile() (string, error) {
 	if s.app == nil {
 		return "", fmt.Errorf("application context unavailable")
 	}
-	return application.OpenFileDialog().
+	return s.app.Dialog.OpenFile().
 		SetTitle("Import Transparent PNG Template").
 		AddFilter("PNG Templates", "*.png").
 		PromptForSingleSelection()
@@ -102,7 +102,7 @@ func (s *CompositorService) PickPhotographs() ([]string, error) {
 	if s.app == nil {
 		return nil, fmt.Errorf("application context unavailable")
 	}
-	return application.OpenFileDialog().
+	return s.app.Dialog.OpenFile().
 		SetTitle("Import Photographs").
 		AddFilter("All files", "*").
 		PromptForMultipleSelection()
@@ -113,7 +113,7 @@ func (s *CompositorService) PickOutputDirectory() (string, error) {
 	if s.app == nil {
 		return "", fmt.Errorf("application context unavailable")
 	}
-	return application.OpenFileDialog().
+	return s.app.Dialog.OpenFile().
 		SetTitle("Select Output Directory").
 		CanChooseDirectories(true).
 		CanChooseFiles(false).
@@ -359,7 +359,7 @@ func (s *CompositorService) RunBatch(job batch.Job, templateID string) (batch.Su
 
 	return batch.Process(ctx, job, func(p batch.Progress) {
 		if s.app != nil {
-			s.app.EmitEvent("batch:progress", p)
+			s.app.Event.Emit("batch:progress", p)
 		}
 	})
 }

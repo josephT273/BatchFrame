@@ -34,7 +34,7 @@ tasks:
     deps:
       - install:frontend:deps
     cmds:
-      - bunx vite --port {{.VITE_PORT | default 9245}} --strictPort
+      - bunx vite --host 127.0.0.1 --port {{.VITE_PORT | default 9245}} --strictPort
 
   generate:bindings:
     summary: Generates Wails 3 TypeScript bindings for Go services

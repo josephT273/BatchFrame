@@ -34,7 +34,7 @@ func main() {
 
 	compositorService.AttachApp(app)
 
-	app.NewWebviewWindowWithOptions(application.WebviewWindowOptions{
+	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Plateform — Batch Image Compositor",
 		Width:            1400,
 		Height:           880,
