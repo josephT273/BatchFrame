@@ -63,6 +63,12 @@ export function loadSettingsLocal(): AppSettings {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    if (parsed.defaultExportDir === '~/Pictures/Plateform Exports') {
+      parsed.defaultExportDir = DEFAULT_SETTINGS.defaultExportDir;
+    }
+    if (parsed.templateStorageDir === '~/.local/share/plateform/templates') {
+      parsed.templateStorageDir = DEFAULT_SETTINGS.templateStorageDir;
+    }
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,

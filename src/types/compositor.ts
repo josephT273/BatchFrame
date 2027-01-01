@@ -124,6 +124,54 @@ export interface AppSettings {
   concurrency: number;
 }
 
+export type OperatingSystem = 'windows' | 'linux' | 'macos' | 'android';
+
+function detectOperatingSystem(): OperatingSystem {
+  if (typeof navigator === 'undefined') return 'linux';
+
+  const userAgent = navigator.userAgent.toLowerCase();
+  if (userAgent.includes('android')) return 'android';
+
+  const platform = navigator.platform.toLowerCase();
+  if (platform.startsWith('win')) return 'windows';
+  if (platform.startsWith('mac')) return 'macos';
+  return 'linux';
+}
+
+export function getDefaultSettings(os = detectOperatingSystem()): AppSettings {
+  const paths: Record<OperatingSystem, Pick<AppSettings, 'defaultExportDir' | 'templateStorageDir'>> = {
+    windows: {
+      defaultExportDir: '~\\Pictures\\Plateform Exports',
+      templateStorageDir: '~\\AppData\\Roaming\\Plateform\\templates',
+    },
+    linux: {
+      defaultExportDir: '~/Pictures/Plateform Exports',
+      templateStorageDir: '~/.config/Plateform/templates',
+    },
+    macos: {
+      defaultExportDir: '~/Pictures/Plateform Exports',
+      templateStorageDir: '~/Library/Application Support/Plateform/templates',
+    },
+    android: {
+      defaultExportDir: 'Documents/Plateform Exports',
+      templateStorageDir: 'AppData/Plateform/templates',
+    },
+  };
+
+  return {
+    ...paths[os],
+    defaultScalingMode: 'percentage',
+    defaultScalePercent: 100,
+    defaultPosition: 'bottom-center',
+    defaultMarginX: 0,
+    defaultMarginY: 0,
+    filenamePrefix: '',
+    filenameSuffix: '_composed',
+    conflictMode: 'rename',
+    concurrency: 4,
+  };
+}
+
 export const POSITION_PRESETS: { value: PositionPreset; label: string; short: string }[] = [
   { value: 'top-left', label: 'Top Left', short: 'TL' },
   { value: 'top-center', label: 'Top Center', short: 'TC' },
@@ -136,19 +184,7 @@ export const POSITION_PRESETS: { value: PositionPreset; label: string; short: st
   { value: 'bottom-right', label: 'Bottom Right', short: 'BR' },
 ];
 
-export const DEFAULT_SETTINGS: AppSettings = {
-  defaultExportDir: '~/Pictures/Plateform Exports',
-  templateStorageDir: '~/.local/share/plateform/templates',
-  defaultScalingMode: 'percentage',
-  defaultScalePercent: 100,
-  defaultPosition: 'bottom-center',
-  defaultMarginX: 0,
-  defaultMarginY: 0,
-  filenamePrefix: '',
-  filenameSuffix: '_composed',
-  conflictMode: 'rename',
-  concurrency: 4,
-};
+export const DEFAULT_SETTINGS: AppSettings = getDefaultSettings();
 
 export const DEFAULT_COMPOSITION_CONFIG: CompositionConfig = {
   position: DEFAULT_SETTINGS.defaultPosition,

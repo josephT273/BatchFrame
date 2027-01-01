@@ -9,7 +9,11 @@ import {
   validateCompositionConfig,
   validateTemplateFormat,
 } from './geometry';
-import type { CompositionConfig, PositionPreset } from '../types/compositor';
+import {
+  getDefaultSettings,
+  type CompositionConfig,
+  type PositionPreset,
+} from '../types/compositor';
 
 const baseConfig: CompositionConfig = {
   position: 'bottom-right',
@@ -23,6 +27,21 @@ const baseConfig: CompositionConfig = {
   marginX: 20,
   marginY: 30,
 };
+
+test('default storage paths use platform-appropriate conventions', () => {
+  assert.deepEqual(
+    [getDefaultSettings('windows').defaultExportDir, getDefaultSettings('windows').templateStorageDir],
+    ['~\\Pictures\\Plateform Exports', '~\\AppData\\Roaming\\Plateform\\templates'],
+  );
+  assert.deepEqual(
+    [getDefaultSettings('linux').defaultExportDir, getDefaultSettings('linux').templateStorageDir],
+    ['~/Pictures/Plateform Exports', '~/.config/Plateform/templates'],
+  );
+  assert.deepEqual(
+    [getDefaultSettings('android').defaultExportDir, getDefaultSettings('android').templateStorageDir],
+    ['Documents/Plateform Exports', 'AppData/Plateform/templates'],
+  );
+});
 
 test('all 9 position presets compute exact coordinates with margins and offsets', () => {
   const photoW = 1000;
