@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, RotateCcw } from 'lucide-react';
 import { getRuntimeLabel } from '../lib/bridge';
 import {
@@ -13,7 +13,7 @@ import {
 interface SettingsViewProps {
   settings: AppSettings;
   onSaveSettings: (next: AppSettings) => void;
-  onResetSettings: () => void;
+  onResetSettings: () => Promise<AppSettings>;
 }
 
 export function SettingsView({
@@ -24,6 +24,10 @@ export function SettingsView({
   const [draft, setDraft] = useState<AppSettings>(settings);
   const [savedNotice, setSavedNotice] = useState(false);
 
+  useEffect(() => {
+    setDraft(settings);
+  }, [settings]);
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     onSaveSettings(draft);
@@ -31,9 +35,9 @@ export function SettingsView({
     setTimeout(() => setSavedNotice(false), 2500);
   };
 
-  const handleReset = () => {
-    onResetSettings();
-    setDraft({ ...DEFAULT_SETTINGS });
+  const handleReset = async () => {
+    const defaults = await onResetSettings();
+    setDraft(defaults);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2500);
   };

@@ -37,6 +37,11 @@ export function GenerateDialog({
   const [choosingDirectory, setChoosingDirectory] = useState(false);
   const [directoryError, setDirectoryError] = useState<string | null>(null);
 
+  useEffect(() => {
+    setOutputDir(settings.defaultExportDir);
+    setConflictMode(settings.conflictMode);
+  }, [settings.defaultExportDir, settings.conflictMode]);
+
   if (!open) return null;
 
   const canStart =

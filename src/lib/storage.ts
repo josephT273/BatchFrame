@@ -63,10 +63,19 @@ export function loadSettingsLocal(): AppSettings {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
-    if (parsed.defaultExportDir === '~/Pictures/Plateform Exports') {
+    const normalizePath = (value: string | undefined) => value?.replace(/\\/g, '/').toLowerCase();
+    const oldExportPaths = new Set(['~/pictures/plateform exports']);
+    const oldTemplatePaths = new Set([
+      '~/.config/plateform/templates',
+      '~/.local/share/plateform/templates',
+      '~/appdata/roaming/plateform/templates',
+      '~/library/application support/plateform/templates',
+      'appdata/plateform/templates',
+    ]);
+    if (oldExportPaths.has(normalizePath(parsed.defaultExportDir) ?? '')) {
       parsed.defaultExportDir = DEFAULT_SETTINGS.defaultExportDir;
     }
-    if (parsed.templateStorageDir === '~/.local/share/plateform/templates') {
+    if (oldTemplatePaths.has(normalizePath(parsed.templateStorageDir) ?? '')) {
       parsed.templateStorageDir = DEFAULT_SETTINGS.templateStorageDir;
     }
     return {

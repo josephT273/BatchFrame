@@ -1,4 +1,4 @@
-import type { FilenameConflictMode } from '../types/compositor';
+import type { AppSettings, FilenameConflictMode } from '../types/compositor';
 
 interface WailsRuntime {
   Call: {
@@ -28,6 +28,10 @@ async function callService<T>(methodName: string, ...args: unknown[]): Promise<T
 
 export function chooseExportDirectory(): Promise<string> {
   return callService<string>('plateform/internal/app.CompositorService.PickOutputDirectory');
+}
+
+export function getNativeSettings(): Promise<Partial<AppSettings>> {
+  return callService<Partial<AppSettings>>('plateform/internal/app.CompositorService.GetSettings');
 }
 
 export async function exportPNGToDirectory(

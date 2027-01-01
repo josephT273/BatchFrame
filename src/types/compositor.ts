@@ -124,42 +124,10 @@ export interface AppSettings {
   concurrency: number;
 }
 
-export type OperatingSystem = 'windows' | 'linux' | 'macos' | 'android';
-
-function detectOperatingSystem(): OperatingSystem {
-  if (typeof navigator === 'undefined') return 'linux';
-
-  const userAgent = navigator.userAgent.toLowerCase();
-  if (userAgent.includes('android')) return 'android';
-
-  const platform = navigator.platform.toLowerCase();
-  if (platform.startsWith('win')) return 'windows';
-  if (platform.startsWith('mac')) return 'macos';
-  return 'linux';
-}
-
-export function getDefaultSettings(os = detectOperatingSystem()): AppSettings {
-  const paths: Record<OperatingSystem, Pick<AppSettings, 'defaultExportDir' | 'templateStorageDir'>> = {
-    windows: {
-      defaultExportDir: '~\\Pictures\\Plateform Exports',
-      templateStorageDir: '~\\AppData\\Roaming\\Plateform\\templates',
-    },
-    linux: {
-      defaultExportDir: '~/Pictures/Plateform Exports',
-      templateStorageDir: '~/.config/Plateform/templates',
-    },
-    macos: {
-      defaultExportDir: '~/Pictures/Plateform Exports',
-      templateStorageDir: '~/Library/Application Support/Plateform/templates',
-    },
-    android: {
-      defaultExportDir: 'Documents/Plateform Exports',
-      templateStorageDir: 'AppData/Plateform/templates',
-    },
-  };
-
+export function getDefaultSettings(): AppSettings {
   return {
-    ...paths[os],
+    defaultExportDir: '',
+    templateStorageDir: '',
     defaultScalingMode: 'percentage',
     defaultScalePercent: 100,
     defaultPosition: 'bottom-center',

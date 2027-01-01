@@ -10,7 +10,8 @@ import { Sidebar } from './components/Sidebar';
 import { TemplatesView } from './components/TemplatesView';
 import { decodePhotoFile, runBatchComposition } from './lib/engine';
 import { validateCompositionConfig } from './lib/geometry';
-import { chooseExportDirectory } from './lib/nativeExport';
+import { isWailsRuntime } from './lib/bridge';
+import { chooseExportDirectory, getNativeSettings } from './lib/nativeExport';
 import {
   deleteTemplateLocal,
   loadSavedTemplates,
@@ -109,6 +110,25 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!isWailsRuntime()) return;
+    let active = true;
+    void getNativeSettings().then((nativeSettings) => {
+      if (!active) return;
+      const localSettings = loadSettingsLocal();
+      const next = {
+        ...localSettings,
+        defaultExportDir: localSettings.defaultExportDir || nativeSettings.defaultExportDir || '',
+        templateStorageDir: localSettings.templateStorageDir || nativeSettings.templateStorageDir || '',
+      };
+      saveSettingsLocal(next);
+      setSettings(next);
+    }).catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const selectedTemplate = useMemo(
     () => templates.find((t) => t.id === selectedTemplateId) ?? null,
     [templates, selectedTemplateId],
@@ -154,7 +174,7 @@ export default function App() {
       .sort((left, right) => queued[left].file.size - queued[right].file.size);
     let nextIndex = 0;
     let completed = 0;
-    const workerCount = Math.min(4, queued.length);
+    const workerCount = 1;
 
     await Promise.all(
       Array.from({ length: workerCount }, async () => {
@@ -243,9 +263,26 @@ export default function App() {
     setSettings(next);
   }, []);
 
-  const handleResetSettings = useCallback(() => {
+  const handleResetSettings = useCallback(async () => {
     const defaults = resetSettingsLocal();
-    setSettings(defaults);
+    if (!isWailsRuntime()) {
+      setSettings(defaults);
+      return defaults;
+    }
+    try {
+      const nativeSettings = await getNativeSettings();
+      const next = {
+        ...defaults,
+        defaultExportDir: nativeSettings.defaultExportDir || '',
+        templateStorageDir: nativeSettings.templateStorageDir || '',
+      };
+      saveSettingsLocal(next);
+      setSettings(next);
+      return next;
+    } catch {
+      setSettings(defaults);
+      return defaults;
+    }
   }, []);
 
   const handleResetConfig = useCallback(() => {

@@ -28,19 +28,10 @@ const baseConfig: CompositionConfig = {
   marginY: 30,
 };
 
-test('default storage paths use platform-appropriate conventions', () => {
-  assert.deepEqual(
-    [getDefaultSettings('windows').defaultExportDir, getDefaultSettings('windows').templateStorageDir],
-    ['~\\Pictures\\Plateform Exports', '~\\AppData\\Roaming\\Plateform\\templates'],
-  );
-  assert.deepEqual(
-    [getDefaultSettings('linux').defaultExportDir, getDefaultSettings('linux').templateStorageDir],
-    ['~/Pictures/Plateform Exports', '~/.config/Plateform/templates'],
-  );
-  assert.deepEqual(
-    [getDefaultSettings('android').defaultExportDir, getDefaultSettings('android').templateStorageDir],
-    ['Documents/Plateform Exports', 'AppData/Plateform/templates'],
-  );
+test('path defaults are empty until the native platform provides its directories', () => {
+  const defaults = getDefaultSettings();
+  assert.equal(defaults.defaultExportDir, '');
+  assert.equal(defaults.templateStorageDir, '');
 });
 
 test('all 9 position presets compute exact coordinates with margins and offsets', () => {
