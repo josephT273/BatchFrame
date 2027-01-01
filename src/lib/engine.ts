@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { createId } from './id';
 import {
   buildOutputFilename,
   computePlacement,
@@ -18,7 +19,7 @@ import type {
   TemplateItem,
 } from '../types/compositor';
 
-export async function decodePhotoFile(file: File, id = `img-${crypto.randomUUID()}`): Promise<BatchImageItem> {
+export async function decodePhotoFile(file: File, id = `img-${createId()}`): Promise<BatchImageItem> {
   const imageFile = await decodeImageFile(file);
   const sourceUrl = URL.createObjectURL(imageFile);
   try {
@@ -67,7 +68,7 @@ export async function decodeTemplateFile(
   }
 
   return {
-    id: `tpl-${crypto.randomUUID()}`,
+    id: `tpl-${createId()}`,
     name: name.trim() || file.name.replace(/\.png$/i, ''),
     category: category.trim() || 'Uncategorized',
     filename: file.name,

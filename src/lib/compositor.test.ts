@@ -14,6 +14,7 @@ import {
   type CompositionConfig,
   type PositionPreset,
 } from '../types/compositor';
+import { createId } from './id';
 
 const baseConfig: CompositionConfig = {
   position: 'bottom-right',
@@ -32,6 +33,14 @@ test('path defaults are empty until the native platform provides its directories
   const defaults = getDefaultSettings();
   assert.equal(defaults.defaultExportDir, '');
   assert.equal(defaults.templateStorageDir, '');
+});
+
+test('ID generation falls back when crypto.randomUUID is unavailable', () => {
+  const first = createId(null);
+  const second = createId(null);
+
+  assert.notEqual(first, second);
+  assert.match(first, /^[\da-z]+-[\da-z]+-[\da-z]+$/);
 });
 
 test('all 9 position presets compute exact coordinates with margins and offsets', () => {

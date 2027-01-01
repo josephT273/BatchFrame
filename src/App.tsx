@@ -9,6 +9,7 @@ import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
 import { TemplatesView } from './components/TemplatesView';
 import { decodePhotoFile, runBatchComposition } from './lib/engine';
+import { createId } from './lib/id';
 import { validateCompositionConfig } from './lib/geometry';
 import { isWailsRuntime } from './lib/bridge';
 import { chooseExportDirectory, getNativeSettings } from './lib/nativeExport';
@@ -149,7 +150,7 @@ export default function App() {
     if (files.length === 0) return;
     setImportError(null);
     const queued = files.map((file) => {
-      const id = `img-${crypto.randomUUID()}`;
+      const id = `img-${createId()}`;
       return {
         file,
         id,

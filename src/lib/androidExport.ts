@@ -1,5 +1,6 @@
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { createId } from './id';
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -26,7 +27,7 @@ export async function shareFileFromAndroid(blob: Blob, filename: string): Promis
 
   const data = await blobToBase64(blob);
   const file = await Filesystem.writeFile({
-    path: `exports/${crypto.randomUUID()}-${safeFilename}`,
+    path: `exports/${createId()}-${safeFilename}`,
     data,
     directory: Directory.Cache,
     recursive: true,
