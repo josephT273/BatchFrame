@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Archive, CheckCircle2, Download, X, XCircle } from 'lucide-react';
-import { downloadBatchAsZip, triggerBlobDownload } from '../lib/engine';
+import { createBatchZipBlob, downloadBatchAsZip, triggerBlobDownload } from '../lib/engine';
 import { formatBytes } from '../lib/geometry';
-import { isWailsRuntime } from '../lib/bridge';
+import { isAndroidRuntime, isWailsRuntime } from '../lib/bridge';
+import { shareFileFromAndroid } from '../lib/androidExport';
 import { exportPNGToDirectory } from '../lib/nativeExport';
 import type {
   AppSettings,
@@ -39,7 +40,7 @@ export function GenerateDialog({
   if (!open) return null;
 
   const canStart =
-    outputDir.trim().length > 0 &&
+    (isAndroidRuntime() || outputDir.trim().length > 0) &&
     (conflictMode !== 'overwrite' || overwriteConfirmed);
 
   return (
@@ -80,56 +81,62 @@ export function GenerateDialog({
             </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="export-directory-input"
-              className="block text-[12px] font-medium text-[#525866] mb-1"
-            >
-              Output directory
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="export-directory-input"
-                type="text"
-                value={outputDir}
-                onChange={(e) => setOutputDir(e.target.value)}
-                className="h-9 min-w-0 flex-1 rounded-md border border-[#CDD2DA] px-3 font-mono text-[12px] text-[#171A1F] focus:border-[#1D4ED8] focus:outline-none"
-              />
-              {isWailsRuntime() && (
-                <button
-                  type="button"
-                  disabled={choosingDirectory}
-                  onClick={async () => {
-                    setChoosingDirectory(true);
-                    setDirectoryError(null);
-                    try {
-                      const directory = await onChooseDirectory();
-                      if (directory) setOutputDir(directory);
-                    } catch (error) {
-                      setDirectoryError(
-                        error instanceof Error ? error.message : 'Unable to choose an export folder.',
-                      );
-                    } finally {
-                      setChoosingDirectory(false);
-                    }
-                  }}
-                  className="shrink-0 rounded-md border border-[#CDD2DA] bg-white px-3 text-[12px] font-medium text-[#171A1F] hover:bg-[#F5F6F8] disabled:opacity-50"
-                >
-                  {choosingDirectory ? 'Opening…' : 'Choose'}
-                </button>
+          {!isAndroidRuntime() ? (
+            <div>
+              <label
+                htmlFor="export-directory-input"
+                className="block text-[12px] font-medium text-[#525866] mb-1"
+              >
+                Output directory
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="export-directory-input"
+                  type="text"
+                  value={outputDir}
+                  onChange={(e) => setOutputDir(e.target.value)}
+                  className="h-9 min-w-0 flex-1 rounded-md border border-[#CDD2DA] px-3 font-mono text-[12px] text-[#171A1F] focus:border-[#1D4ED8] focus:outline-none"
+                />
+                {isWailsRuntime() && (
+                  <button
+                    type="button"
+                    disabled={choosingDirectory}
+                    onClick={async () => {
+                      setChoosingDirectory(true);
+                      setDirectoryError(null);
+                      try {
+                        const directory = await onChooseDirectory();
+                        if (directory) setOutputDir(directory);
+                      } catch (error) {
+                        setDirectoryError(
+                          error instanceof Error ? error.message : 'Unable to choose an export folder.',
+                        );
+                      } finally {
+                        setChoosingDirectory(false);
+                      }
+                    }}
+                    className="shrink-0 rounded-md border border-[#CDD2DA] bg-white px-3 text-[12px] font-medium text-[#171A1F] hover:bg-[#F5F6F8] disabled:opacity-50"
+                  >
+                    {choosingDirectory ? 'Opening…' : 'Choose'}
+                  </button>
+                )}
+              </div>
+              <p className="mt-1 text-[11px] text-[#6C7382]">
+                {isWailsRuntime()
+                  ? 'Exported PNGs are saved directly into this folder.'
+                  : 'Browser preview exports to your browser’s Downloads folder.'}
+              </p>
+              {directoryError && (
+                <p role="alert" className="mt-1 text-[11px] text-[#B91C1C]">
+                  {directoryError}
+                </p>
               )}
             </div>
-            <p className="mt-1 text-[11px] text-[#6C7382]">
-              {isWailsRuntime()
-                ? 'Exported PNGs are saved directly into this folder.'
-                : 'Browser preview exports to your browser’s Downloads folder.'}
+          ) : (
+            <p className="rounded-md border border-[#E2E5EA] bg-[#FAFAFB] px-3 py-2 text-[12px] text-[#525866]">
+              Android will open the system share sheet when your exports are ready. Choose an app or save location there.
             </p>
-            {directoryError && (
-              <p role="alert" className="mt-1 text-[11px] text-[#B91C1C]">
-                {directoryError}
-              </p>
-            )}
-          </div>
+          )}
 
           <div>
             <label
@@ -178,7 +185,7 @@ export function GenerateDialog({
             <button
               type="button"
               disabled={!canStart}
-              onClick={() => onConfirm(outputDir.trim(), conflictMode)}
+              onClick={() => onConfirm(isAndroidRuntime() ? '' : outputDir.trim(), conflictMode)}
               className="rounded-md bg-[#1D4ED8] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#1E40AF] disabled:opacity-50"
             >
               Start Batch
@@ -232,6 +239,9 @@ export function SummaryDialog({ summary, onClose }: SummaryDialogProps) {
             ? `${exported.filename} already exists and was skipped.`
             : `Exported to ${exported.outputPath}`,
         );
+      } else if (isAndroidRuntime()) {
+        await shareFileFromAndroid(result.outputBlob, result.outputFilename);
+        setExportMessage(`Opened Android sharing options for ${result.outputFilename}.`);
       } else {
         triggerBlobDownload(result.outputBlob, result.outputFilename);
       }
@@ -247,6 +257,12 @@ export function SummaryDialog({ summary, onClose }: SummaryDialogProps) {
     setExportError(null);
     setExportMessage(null);
     try {
+      if (isAndroidRuntime()) {
+        const zip = await createBatchZipBlob(summary.results);
+        await shareFileFromAndroid(zip, 'plateform-batch-exports.zip');
+        setExportMessage('Opened Android sharing options for the batch ZIP.');
+        return;
+      }
       if (!isWailsRuntime()) {
         await downloadBatchAsZip(summary.results, 'plateform-batch-exports.zip');
         setExportMessage('ZIP export sent to your browser Downloads folder.');
@@ -394,7 +410,11 @@ export function SummaryDialog({ summary, onClose }: SummaryDialogProps) {
 
         <div className="flex items-center justify-between gap-2 border-t border-[#E2E5EA] px-5 py-3.5 bg-[#FAFAFB]">
           <span className="truncate font-mono text-[11px] text-[#6C7382]">
-            {isWailsRuntime() ? `Folder: ${targetDirectory}` : 'Browser exports go to Downloads.'}
+            {isWailsRuntime()
+              ? `Folder: ${targetDirectory}`
+              : isAndroidRuntime()
+                ? 'Android exports use the system share sheet.'
+                : 'Browser exports go to Downloads.'}
           </span>
           <div className="flex items-center gap-2 shrink-0">
             <button

@@ -1,5 +1,7 @@
 node_modules/
 dist/
+.task/
+bin/
 coverage/
 .DS_Store
 *.log

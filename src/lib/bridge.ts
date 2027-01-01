@@ -1,8 +1,8 @@
+import { Capacitor } from '@capacitor/core';
+
 /**
  * Thin runtime bridge.
- * When executed inside the Wails 3 desktop shell, bindings from ./bindings/*
- * talk directly to the Go backend services. In the standalone browser runtime,
- * the equivalent TypeScript composition engine handles processing and export.
+ * Wails uses the Go backend, while Android and browsers use the TypeScript engine.
  */
 
 export function isWailsRuntime(): boolean {
@@ -10,6 +10,11 @@ export function isWailsRuntime(): boolean {
   return Boolean((window as unknown as { wails?: unknown }).wails);
 }
 
+export function isAndroidRuntime(): boolean {
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+}
+
 export function getRuntimeLabel(): string {
-  return isWailsRuntime() ? 'Wails 3 Desktop (Go Engine)' : 'Browser Preview Engine';
+  if (isWailsRuntime()) return 'Wails 3 Desktop (Go Engine)';
+  return isAndroidRuntime() ? 'Android App (Browser Engine)' : 'Browser Preview Engine';
 }

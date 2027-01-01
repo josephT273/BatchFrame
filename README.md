@@ -1,12 +1,13 @@
 # Plateform — Batch Image Compositor
 
-Plateform is a lightweight, cross-platform desktop application built with **Wails 3**, **Go**, **React 19**, **TypeScript**, **Vite**, **Tailwind CSS**, and **Bun**. It overlays a transparent PNG template onto multiple photographs in a single batch while strictly preserving each source photograph's decoded pixel dimensions and never modifying original files.
+Plateform is a lightweight, cross-platform application built with **Wails 3**, **Capacitor**, **Go**, **React 19**, **TypeScript**, **Vite**, **Tailwind CSS**, and **Bun**. It overlays a transparent PNG template onto multiple photographs in a single batch while strictly preserving each source photograph's decoded pixel dimensions and never modifying original files.
 
 ## Features
 
 - **Template Management**: Import transparent PNG templates, assign names, organize into categories/folders, browse thumbnail cards on transparency checkerboards, select, reuse, and delete templates stored in the OS application data directory.
 - **Image Importing**: Import multiple images by drag-and-drop or multi-file selection. JPEG, PNG, GIF, WebP, BMP, and TIFF are supported by the image decoders; HEIC/HEIF (including iPhone photos) is converted locally for preview and export. Other formats can be imported when the runtime can decode them. View thumbnails, dimensions, file size, and per-item status.
 - **Responsive Workspace**: The composer adapts its gallery, preview, and controls for desktop, tablet, and narrow screens.
+- **Android App**: Capacitor packages the browser composition engine as an Android app. Image imports use Android's document picker, while individual PNGs and batch ZIPs can be saved or shared using Android's system share sheet.
 - **Composition Configuration**:
   - Nine position presets (`top-left`, `top-center`, `top-right`, `center-left`, `center`, `center-right`, `bottom-left`, `bottom-center`, `bottom-right`).
   - Three scaling modes: Automatic fit, Percentage of photograph width, and Exact width/height in pixels.
@@ -24,6 +25,7 @@ Plateform is a lightweight, cross-platform desktop application built with **Wail
 ## Technology Stack
 
 - **Desktop Framework**: Wails 3 (`github.com/wailsapp/wails/v3`)
+- **Android Framework**: Capacitor 8 with Android Filesystem and Share plugins
 - **Backend**: Go (`image`, `image/draw`, `image/gif`, `golang.org/x/image`)
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, HEIC/HEIF conversion
 - **Package Manager**: Bun
@@ -34,6 +36,8 @@ Plateform is a lightweight, cross-platform desktop application built with **Wail
 ```
 plateform/
 ├── main.go                          # Wails 3 entrypoint (application.New, NewService, AssetOptions)
+├── capacitor.config.ts              # Capacitor app identity and frontend build output
+├── android/                          # Generated Capacitor Android project
 ├── Taskfile.yml                     # Root Wails 3 orchestrator (build, dev, run, package, bindings)
 ├── build/
 │   ├── config.yml                   # Wails 3 app metadata and dev_mode configuration
@@ -66,13 +70,14 @@ plateform/
     │   ├── engine.ts                # Browser preview & ZIP batch execution engine
     │   ├── storage.ts               # IndexedDB template store & localStorage settings
     │   ├── image.ts                  # Local image loading and HEIC/HEIF conversion
-    │   └── bridge.ts                # Wails 3 runtime detection bridge
+    │   ├── bridge.ts                # Wails and Capacitor runtime detection
+    │   └── androidExport.ts          # Android cache files and system share sheet
     └── components/                  # Modular desktop UI views & panels
 ```
 
 ### Runtime Behavior
 
-When launched inside the Wails 3 desktop shell, the frontend communicates with the Go backend services via generated Wails 3 TypeScript bindings and native dialogs. When run standalone in a web browser (for preview or development without Go/WebKit), `src/lib/engine.ts` executes the mathematically identical Porter-Duff `source-over` alpha compositing pipeline using Canvas 2D, IndexedDB persistence, and real `.zip` / individual PNG downloads.
+When launched inside the Wails 3 desktop shell, the frontend communicates with the Go backend services via generated Wails 3 TypeScript bindings and native dialogs. Android runs the same browser composition engine in a Capacitor WebView, persists templates in IndexedDB, and exports files through Android's native share sheet. When run standalone in a web browser (for preview or development without Go/WebKit), `src/lib/engine.ts` executes the mathematically identical Porter-Duff `source-over` alpha compositing pipeline using Canvas 2D, IndexedDB persistence, and `.zip` / individual PNG downloads.
 
 ## Development Setup
 
@@ -105,6 +110,20 @@ wails3 dev
 # Frontend-only browser preview
 bun run dev
 ```
+
+### Build for Android
+
+Install **Node.js 22+**, **JDK 21**, and **Android Studio** with the Android SDK and platform tools. The generated APK build also requires Android SDK environment configuration as set up by Android Studio.
+
+```bash
+# Install the JavaScript dependencies
+npm install
+
+# Build the web UI, sync it into the Android project, and build a debug APK
+npm run android:build
+```
+
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Open the project in Android Studio with `npm run android:open`, or run `npm run android:sync` after changing the frontend. Android imports use the system file picker; exports open the system share sheet so the user can choose a destination or another app. A signed release APK/AAB can be configured from Android Studio.
 
 ## Building for Production
 

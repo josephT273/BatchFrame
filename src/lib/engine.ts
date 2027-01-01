@@ -340,6 +340,11 @@ export async function runBatchComposition(options: RunBatchOptions): Promise<Bat
 }
 
 export async function downloadBatchAsZip(results: BatchResultItem[], zipName: string): Promise<void> {
+  const blob = await createBatchZipBlob(results);
+  triggerBlobDownload(blob, zipName);
+}
+
+export async function createBatchZipBlob(results: BatchResultItem[]): Promise<Blob> {
   const zip = new JSZip();
   let added = 0;
   for (const r of results) {
@@ -351,8 +356,7 @@ export async function downloadBatchAsZip(results: BatchResultItem[], zipName: st
   if (added === 0) {
     throw new Error('No completed PNG outputs are available to download.');
   }
-  const blob = await zip.generateAsync({ type: 'blob' });
-  triggerBlobDownload(blob, zipName);
+  return zip.generateAsync({ type: 'blob' });
 }
 
 export function triggerBlobDownload(blob: Blob, filename: string): void {
